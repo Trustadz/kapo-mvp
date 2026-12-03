@@ -21,9 +21,11 @@
 
 .kanban {
   display: grid;
-  grid-template-columns: repeat(var(--kanban-columns, 3), minmax(220px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(220px, 1fr);
   gap: var(--space-5);
   align-items: start;
+  min-width: 0;
   overflow-x: auto;
   padding-bottom: var(--space-1);
 }
@@ -299,6 +301,14 @@
 
 .cardTitle:hover {
   text-decoration: underline;
+}
+
+.cardTitle[data-complete] {
+  text-decoration-line: line-through;
+}
+
+.cardTitle[data-complete]:hover {
+  text-decoration-line: underline line-through;
 }
 
 .viewMeta {
@@ -584,8 +594,6 @@
 
 @media (max-width: 899px) {
   .kanban {
-    grid-template-columns: none;
-    grid-auto-flow: column;
     grid-auto-columns: minmax(260px, 84%);
     scroll-snap-type: x mandatory;
     padding-bottom: var(--space-3);

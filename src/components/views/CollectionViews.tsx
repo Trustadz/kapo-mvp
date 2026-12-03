@@ -919,7 +919,11 @@ export function KanbanView({ ctx }: { ctx: CollectionViewContext }) {
                           onDragEnd={resetDrag}
                         >
                           <div className={styles.cardTop}>
-                            <Link href={`/p/${project.id}`} className={styles.cardTitle}>
+                            <Link
+                              href={`/p/${project.id}`}
+                              className={styles.cardTitle}
+                              data-complete={status.isFinish ? '' : undefined}
+                            >
                               {project.title}
                             </Link>
                             <ProjectActionsMenu
