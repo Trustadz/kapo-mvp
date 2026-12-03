@@ -167,3 +167,51 @@ test('previews a cross-column drop at the priority landing slot', async ({ page 
     .click();
   await expect(page.getByRole('status')).toContainText('Moved “Paint hallway” to To do.');
 });
+
+test('keeps desktop columns in one row and strikes finished card titles', async ({ page }) => {
+  await login(page, 'admin');
+  const homeId = await projectId(page, 'Home improvement');
+  const workflowPath = `/api/projects/${homeId}/workflow`;
+  const response = await page.request.get(workflowPath);
+  expect(response.ok()).toBe(true);
+  const { statuses } = (await response.json()) as {
+    statuses: Array<{ id: string; name: string; isStart: boolean; isFinish: boolean }>;
+  };
+  const customStatuses = [
+    ...statuses.map((status) => status.isFinish ? { ...status, name: 'Completed' } : status),
+    { name: 'Review' },
+  ];
+
+  const save = await page.request.put(workflowPath, { data: { statuses: customStatuses } });
+  expect(save.ok()).toBe(true);
+  try {
+    await page.goto(`/p/${homeId}`);
+    await chooseView(page, 'Kanban');
+
+    const board = page.locator('[data-kanban-scroller]');
+    const columns = board.locator('[data-kanban-status-id]');
+    await expect(columns).toHaveCount(4);
+    await expect(column(page, 'Completed').getByRole('link', { name: 'Install hall shelf' }))
+      .toHaveCSS('text-decoration-line', 'line-through');
+    await expect(column(page, 'To do').getByRole('link', { name: 'Paint hallway' }))
+      .toHaveCSS('text-decoration-line', 'none');
+
+    expect(await board.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+    await page.setViewportSize({ width: 900, height: 1100 });
+    const narrow = await board.evaluate((element) => ({
+      width: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      pageWidth: document.documentElement.scrollWidth,
+      columnTops: Array.from(element.children, (column) => column.getBoundingClientRect().top),
+    }));
+    expect(new Set(narrow.columnTops).size).toBe(1);
+    expect(narrow.scrollWidth).toBeGreaterThan(narrow.width);
+    expect(narrow.pageWidth).toBe(900);
+    await columns.last().scrollIntoViewIfNeeded();
+    expect(await board.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  } finally {
+    const restore = await page.request.put(workflowPath, { data: { statuses } });
+    expect(restore.ok()).toBe(true);
+  }
+});
